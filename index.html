@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>TaskFlow — Plan it. Remember it. Finish it.</title>
+
+<!-- PWA: installable app metadata -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TaskFlow">
+<meta name="description" content="Plan it. Remember it. Finish it.">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230A0A0A'/%3E%3Cpath d='M6 12.5l4 4 8-9' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+:root{
+  --bg:#0A0A0A; --bg2:#111111; --card:#171717; --border:#262626;
+  --text:#FFFFFF; --text2:#A0A0A0; --accent:#9E9E9E;
+  --danger:#E5484D; --warn:#D9A441; --ok:#4CAF7D;
+  --radius:10px; --radius-sm:6px;
+  --sidebar-w:264px; --sidebar-w-collapsed:72px;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  background:var(--bg); color:var(--text); font-family:var(--font);
+  -webkit-font-smoothing:antialiased; overflow:hidden; font-size:14px;
+  padding-top:env(safe-area-inset-top); padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right);
+}
+#install-banner{
+  display:none; align-items:center; gap:12px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+  padding:12px 14px; margin-bottom:18px;
+}
+#install-banner.show{ display:flex; }
+#install-banner svg{ width:20px; height:20px; color:var(--text2); flex-shrink:0;}
+#install-banner .ib-text{ flex:1; font-size:13px; }
+#install-banner .ib-text b{ display:block; font-size:13.5px; margin-bottom:2px;}
+button{font-family:inherit; cursor:pointer;}
+input,textarea,select{font-family:inherit;}
+::selection{background:#3a3a3a;}
+::-webkit-scrollbar{width:8px; height:8px;}
+::-webkit-scrollbar-thumb{background:#2a2a2a; border-radius:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+a{color:inherit;}
+:focus-visible{outline:2px solid #6b6b6b; outline-offset:2px;}
+
+/* ---------- LOGIN ---------- */
+#login-screen{
+  position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 50% 30%, #141414 0%, #0A0A0A 70%);
+  z-index:500;
+}
+.login-card{ width:min(380px, 90vw); text-align:center; }
+.brand-mark{
+  width:56px; height:56px; border-radius:14px; background:var(--card); border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center; margin:0 auto 20px;
+}
+.brand-mark svg{width:28px; height:28px;}
+.login-card h1{ font-size:26px; font-weight:800; letter-spacing:-0.02em; margin-bottom:8px;}
+.login-card p{ color:var(--text2); font-size:14px; margin-bottom:32px;}
+.btn-google{
+  width:100%; padding:13px 16px; background:#fff; color:#111; border:none; border-radius:var(--radius-sm);
+  font-weight:600; font-size:14px; display:flex; align-items:center; justify-content:center; gap:10px;
+  transition:opacity .15s;
+}
+.btn-google:hover{opacity:.9;}
+.login-sub{ margin-top:16px; color:#6b6b6b; font-size:12px; display:flex; align-items:center; justify-content:center; gap:6px;}
+
+/* ---------- APP SHELL ---------- */
+#app{ display:none; height:100vh; }
+#app.active{ display:flex; }
+
+.sidebar{
+  width:var(--sidebar-w); flex-shrink:0; background:var(--bg2); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; transition:width .18s ease; overflow:hidden;
+}
+.sidebar.collapsed{ width:var(--sidebar-w-collapsed); }
+.sidebar-header{
+  height:60px; display:flex; align-items:center; gap:10px; padding:0 18px; border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.sidebar-header .brand-mark{ width:30px; height:30px; border-radius:8px; margin:0; flex-shrink:0;}
+.sidebar-header .brand-mark svg{width:16px; height:16px;}
+.sidebar-header .brand-name{ font-weight:700; font-size:15px; letter-spacing:-0.01em; white-space:nowrap;}
+.sidebar.collapsed .brand-name, .sidebar.collapsed .nav-label, .sidebar.collapsed .nav-section-title{display:none;}
+
+.sidebar-nav{ flex:1; overflow-y:auto; padding:14px 10px; }
+.nav-section-title{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#5c5c5c; padding:14px 10px 6px;}
+.nav-item{
+  display:flex; align-items:center; gap:12px; padding:9px 10px; border-radius:var(--radius-sm); color:var(--text2);
+  font-size:13.5px; font-weight:500; margin-bottom:2px; position:relative; white-space:nowrap;
+}
+.nav-item svg{width:17px; height:17px; flex-shrink:0;}
+.nav-item:hover{ background:#1c1c1c; color:var(--text);}
+.nav-item.active{ background:#1e1e1e; color:var(--text);}
+.nav-item.active::before{ content:''; position:absolute; left:-10px; top:8px; bottom:8px; width:3px; background:var(--text); border-radius:0 4px 4px 0;}
+.nav-badge{
+  margin-left:auto; background:#262626; color:var(--text2); font-size:11px; padding:1px 7px; border-radius:20px; font-weight:600;
+}
+.sidebar-divider{ height:1px; background:var(--border); margin:10px 4px;}
+.sidebar-footer{ border-top:1px solid var(--border); padding:10px; flex-shrink:0;}
+.sidebar-toggle{
+  display:flex; align-items:center; justify-content:center; width:100%; padding:8px; border-radius:var(--radius-sm);
+  background:transparent; border:1px solid var(--border); color:var(--text2);
+}
+.sidebar-toggle:hover{ background:#1c1c1c; }
+
+.main-col{ flex:1; display:flex; flex-direction:column; min-width:0; }
+.topbar{
+  height:60px; flex-shrink:0; border-bottom:1px solid var(--border); display:flex; align-items:center;
+  padding:0 22px; gap:18px; background:var(--bg);
+}
+.mobile-menu-btn{ display:none; background:none; border:none; color:var(--text);}
+.page-title{ font-size:16px; font-weight:700; letter-spacing:-0.01em; white-space:nowrap;}
+.topbar-search{
+  flex:1; max-width:420px; display:flex; align-items:center; gap:8px; background:var(--card);
+  border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 12px; color:#6b6b6b;
+}
+.topbar-search svg{width:15px; height:15px; flex-shrink:0;}
+.topbar-search input{ background:none; border:none; color:var(--text); font-size:13px; width:100%; outline:none;}
+.topbar-search input::placeholder{color:#5c5c5c;}
+.kbd{ font-size:11px; border:1px solid #303030; border-radius:4px; padding:1px 5px; color:#6b6b6b; flex-shrink:0;}
+.topbar-right{ display:flex; align-items:center; gap:14px; margin-left:auto; flex-shrink:0;}
+.sync-pill{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text2); padding:5px 10px; border:1px solid var(--border); border-radius:20px;}
+.dot{ width:6px; height:6px; border-radius:50%; background:var(--ok);}
+.icon-btn{ position:relative; background:none; border:none; color:var(--text2); padding:6px; border-radius:var(--radius-sm); display:flex;}
+.icon-btn:hover{ background:var(--card); color:var(--text);}
+.icon-btn svg{width:18px; height:18px;}
+.notif-dot{ position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--danger); border:2px solid var(--bg);}
+.avatar{
+  width:30px; height:30px; border-radius:50%; background:#2a2a2a; display:flex; align-items:center; justify-content:center;
+  font-size:12px; font-weight:700; color:var(--text); border:1px solid var(--border);
+}
+
+.content{ flex:1; overflow-y:auto; padding:26px 30px 60px; }
+.view{ display:none; }
+.view.active{ display:block; animation:fadeIn .15s ease; }
+@keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
+
+/* ---------- shared bits ---------- */
+.section-title{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--text2); margin:28px 0 12px;}
+.section-title:first-child{margin-top:0;}
+.row-between{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+.btn{
+  padding:9px 16px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--card);
+  color:var(--text); font-size:13px; font-weight:600; display:inline-flex; align-items:center; gap:7px;
+}
+.btn:hover{ background:#1e1e1e; }
+.btn svg{width:15px; height:15px;}
+.btn-primary{ background:var(--text); color:#0A0A0A; border-color:var(--text);}
+.btn-primary:hover{ background:#e6e6e6; }
+.btn-ghost{ background:none; border:none; color:var(--text2);}
+.btn-ghost:hover{ color:var(--text); background:var(--card);}
+.btn-danger{ color:var(--danger); }
+.btn-sm{ padding:6px 11px; font-size:12px;}
+
+.card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px;}
+
+.stat-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:8px;}
+.stat-card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px;}
+.stat-card .label{ font-size:11.5px; color:var(--text2); text-transform:uppercase; letter-spacing:.06em; font-weight:600; margin-bottom:10px;}
+.stat-card .value{ font-size:30px; font-weight:800; letter-spacing:-0.02em;}
+.stat-card.overdue .value{ color:var(--danger); }
+
+.quick-add{ display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:24px;}
+.quick-add svg{width:17px; height:17px; color:var(--text2); flex-shrink:0;}
+.quick-add input{ flex:1; background:none; border:none; outline:none; color:var(--text); font-size:14px;}
+.quick-add input::placeholder{ color:#5c5c5c;}
+.quick-add .btn{flex-shrink:0;}
+
+.focus-card{
+  background:linear-gradient(135deg,#151515,#0d0d0d); border:1px solid var(--border); border-radius:var(--radius);
+  padding:22px; margin-bottom:8px;
+}
+.focus-eyebrow{ font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.08em; font-weight:700; margin-bottom:10px;}
+.focus-title{ font-size:20px; font-weight:700; letter-spacing:-0.01em; margin-bottom:10px;}
+.focus-meta{ display:flex; gap:10px; align-items:center; margin-bottom:18px; flex-wrap:wrap;}
+.pill{ font-size:11.5px; font-weight:600; padding:3px 10px; border-radius:20px; border:1px solid var(--border); color:var(--text2); display:inline-flex; align-items:center; gap:5px;}
+.pill.high{ color:var(--danger); border-color:#3a2222;}
+.pill.medium{ color:var(--warn); border-color:#3a3222;}
+.pill.low{ color:var(--text2);}
+.focus-actions{ display:flex; gap:10px; flex-wrap:wrap;}
+
+.task-list{ display:flex; flex-direction:column; gap:8px;}
+.task-row{
+  display:flex; align-items:flex-start; gap:12px; background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius-sm); padding:13px 14px; transition:border-color .12s;
+}
+.task-row:hover{ border-color:#333; }
+.task-row.completed{ opacity:.5; }
+.task-row.completed .task-title{ text-decoration:line-through; }
+.checkbox{
+  width:19px; height:19px; border-radius:5px; border:1.5px solid #3a3a3a; flex-shrink:0; margin-top:1px;
+  display:flex; align-items:center; justify-content:center; background:transparent;
+}
+.checkbox.checked{ background:var(--text); border-color:var(--text);}
+.checkbox.checked svg{ width:13px; height:13px; color:#0A0A0A;}
+.task-main{ flex:1; min-width:0; }
+.task-title{ font-size:14.5px; font-weight:500; margin-bottom:4px; word-break:break-word;}
+.task-meta{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--text2);}
+.task-meta span{ display:flex; align-items:center; gap:4px; }
+.task-meta svg{ width:12.5px; height:12.5px;}
+.task-actions{ display:flex; align-items:center; gap:2px; flex-shrink:0;}
+.priority-dot{ width:7px; height:7px; border-radius:50%; flex-shrink:0;}
+.priority-dot.high{ background:var(--danger);}
+.priority-dot.medium{ background:var(--warn);}
+.priority-dot.low{ background:#5c5c5c;}
+.priority-dot.none{ background:transparent; border:1px solid #3a3a3a;}
+
+.group-label{ font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.05em; margin:20px 0 8px;}
+.group-label:first-child{margin-top:0;}
+
+.empty-state{ text-align:center; padding:50px 20px; color:var(--text2);}
+.empty-state svg{ width:34px; height:34px; margin-bottom:12px; color:#3a3a3a;}
+.empty-state p{ font-size:13.5px;}
+
+.overdue-banner{
+  display:flex; align-items:center; gap:14px; background:#1a1010; border:1px solid #3a2222; border-radius:var(--radius);
+  padding:14px 16px; margin-bottom:20px;
+}
+.overdue-banner svg{ color:var(--danger); width:20px; height:20px; flex-shrink:0;}
+.overdue-banner .ob-title{ font-weight:700; font-size:13px; color:var(--danger); margin-bottom:2px;}
+.overdue-banner .ob-sub{ font-size:12.5px; color:var(--text2);}
+.overdue-banner .ob-actions{ margin-left:auto; display:flex; gap:8px; flex-shrink:0;}
+
+.config-panel{
+  background:var(--card); border:1px dashed #3a3a3a; border-radius:var(--radius); padding:26px; text-align:center; max-width:520px; margin:30px auto;
+}
+.config-panel svg{width:26px; height:26px; color:var(--text2); margin-bottom:12px;}
+.config-panel h3{ font-size:15px; margin-bottom:8px;}
+.config-panel p{ font-size:13px; color:var(--text2); line-height:1.6; margin-bottom:14px;}
+.config-panel code{ background:#0d0d0d; border:1px solid var(--border); padding:1px 6px; border-radius:4px; font-size:12px;}
+.config-list{ text-align:left; font-size:12.5px; color:var(--text2); list-style:none; margin:14px 0; display:inline-block;}
+.config-list li{ padding:4px 0; display:flex; gap:8px; align-items:center;}
+.config-list li::before{ content:''; width:5px; height:5px; border-radius:50%; background:#5c5c5c; flex-shrink:0;}
+
+.project-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px;}
+.project-card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; cursor:pointer;}
+.project-card:hover{ border-color:#3a3a3a;}
+.project-card .pname{ font-weight:700; font-size:14.5px; margin-bottom:12px;}
+.progress-track{ height:6px; background:#232323; border-radius:6px; overflow:hidden; margin-bottom:10px;}
+.progress-fill{ height:100%; background:var(--text); border-radius:6px;}
+.project-card .pstats{ font-size:12px; color:var(--text2); display:flex; justify-content:space-between;}
+
+.habit-card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:10px; display:flex; align-items:center; gap:16px;}
+.habit-info{flex:1;}
+.habit-name{font-weight:600; font-size:14px; margin-bottom:4px;}
+.habit-sub{font-size:12px; color:var(--text2);}
+.streak-boxes{ display:flex; gap:4px;}
+.streak-box{ width:16px; height:16px; border-radius:4px; background:#202020; border:1px solid var(--border);}
+.streak-box.on{ background:var(--text); border-color:var(--text);}
+.habit-check{ width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:transparent; display:flex; align-items:center; justify-content:center; color:var(--text2); flex-shrink:0;}
+.habit-check.done{ background:var(--text); color:#0A0A0A; border-color:var(--text);}
+
+.focus-timer-wrap{ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; text-align:center;}
+.timer-ring{ position:relative; width:260px; height:260px; margin-bottom:26px;}
+.timer-ring svg{ transform:rotate(-90deg); width:100%; height:100%;}
+.timer-ring circle{ fill:none; stroke-width:6; }
+.timer-bg{ stroke:#1c1c1c; }
+.timer-fg{ stroke:#fff; stroke-linecap:round; transition:stroke-dashoffset 1s linear;}
+.timer-center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+.timer-num{ font-size:44px; font-weight:800; letter-spacing:-0.02em; font-variant-numeric:tabular-nums;}
+.timer-label{ font-size:12px; color:var(--text2); margin-top:6px; text-transform:uppercase; letter-spacing:.06em;}
+.focus-task-name{ font-size:17px; font-weight:700; margin-bottom:6px;}
+.focus-select{ max-width:420px; margin:20px auto 0; text-align:left;}
+
+.analytics-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+.chart-card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px;}
+.chart-card h4{ font-size:13px; font-weight:700; margin-bottom:16px; color:var(--text2); text-transform:uppercase; letter-spacing:.04em;}
+.bars{ display:flex; align-items:flex-end; gap:8px; height:120px;}
+.bar{ flex:1; background:#2a2a2a; border-radius:4px 4px 0 0; position:relative; min-height:3px;}
+.bar.fill{ background:#fff; }
+.bars-labels{ display:flex; gap:8px; margin-top:8px;}
+.bars-labels span{ flex:1; text-align:center; font-size:10.5px; color:#5c5c5c;}
+
+.settings-section{ margin-bottom:30px;}
+.settings-row{ display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid var(--border); gap:16px;}
+.settings-row:last-child{border-bottom:none;}
+.settings-row-label{ font-size:13.5px; font-weight:500;}
+.settings-row-sub{ font-size:12px; color:var(--text2); margin-top:2px;}
+.switch{ width:38px; height:22px; border-radius:20px; background:#2a2a2a; position:relative; border:none; flex-shrink:0;}
+.switch.on{ background:#fff;}
+.switch::after{ content:''; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#888; transition:.15s;}
+.switch.on::after{ left:18px; background:#0A0A0A;}
+select.mini, .field-input{
+  background:#0d0d0d; border:1px solid var(--border); color:var(--text); padding:7px 10px; border-radius:var(--radius-sm); font-size:12.5px;
+}
+
+/* ---------- modal / drawer / palette / toast ---------- */
+.overlay{ position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:200; padding:20px;}
+.overlay.active{ display:flex; }
+.modal{ background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); width:640px; max-width:100%; max-height:88vh; display:flex; flex-direction:column;}
+.modal-header{ display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--border); flex-shrink:0;}
+.modal-header h3{ font-size:15.5px; font-weight:700;}
+.modal-body{ padding:20px 22px; overflow-y:auto;}
+.modal-footer{ display:flex; justify-content:flex-end; gap:10px; padding:16px 22px; border-top:1px solid var(--border); flex-shrink:0;}
+.field{ margin-bottom:16px;}
+.field label{ display:block; font-size:12px; color:var(--text2); margin-bottom:6px; font-weight:600;}
+.field input, .field textarea, .field select{
+  width:100%; background:#0d0d0d; border:1px solid var(--border); color:var(--text); padding:10px 12px;
+  border-radius:var(--radius-sm); font-size:13.5px; outline:none;
+}
+.field input:focus, .field textarea:focus, .field select:focus{ border-color:#4a4a4a;}
+.field textarea{ resize:vertical; min-height:70px;}
+.field-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.field-grid-3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;}
+
+.drawer-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; z-index:190;}
+.drawer-overlay.active{ display:block;}
+.drawer{
+  position:fixed; top:0; right:0; bottom:0; width:400px; max-width:92vw; background:var(--bg2); border-left:1px solid var(--border);
+  z-index:195; transform:translateX(100%); transition:transform .2s ease; display:flex; flex-direction:column;
+}
+.drawer.active{ transform:translateX(0);}
+.drawer-header{ padding:18px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;}
+.drawer-body{ padding:20px; overflow-y:auto; flex:1;}
+.detail-row{ margin-bottom:16px;}
+.detail-row .dr-label{ font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px; font-weight:600;}
+.detail-row .dr-value{ font-size:13.5px;}
+.drawer-actions{ display:flex; gap:8px; flex-wrap:wrap; padding:16px 20px; border-top:1px solid var(--border);}
+
+#palette-overlay{ align-items:flex-start; padding-top:12vh;}
+.palette{ width:560px; max-width:92vw; background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;}
+.palette-input{ display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border);}
+.palette-input svg{width:17px;height:17px; color:var(--text2);}
+.palette-input input{ flex:1; background:none; border:none; outline:none; color:var(--text); font-size:14.5px;}
+.palette-list{ max-height:340px; overflow-y:auto; padding:8px;}
+.palette-item{ display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:var(--radius-sm); font-size:13.5px;}
+.palette-item svg{width:16px;height:16px; color:var(--text2);}
+.palette-item:hover, .palette-item.sel{ background:#1e1e1e;}
+
+#toast-container{ position:fixed; bottom:22px; right:22px; z-index:300; display:flex; flex-direction:column; gap:8px; align-items:flex-end;}
+.toast{
+  background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px 16px; font-size:13px;
+  display:flex; align-items:center; gap:9px; box-shadow:0 6px 20px rgba(0,0,0,.4); animation:toastIn .18s ease;
+}
+.toast svg{ width:15px; height:15px; color:var(--ok); flex-shrink:0;}
+@keyframes toastIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;} }
+
+#reminder-modal .modal{ width:400px; }
+.reminder-badge{ width:44px; height:44px; border-radius:50%; background:#1a1a1a; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; margin-bottom:14px;}
+.reminder-badge svg{ width:20px; height:20px; }
+
+/* ---------- mobile nav ---------- */
+.mobile-bottom-nav{ display:none; }
+
+@media (max-width: 880px){
+  body{ overflow:auto; }
+  .sidebar{
+    position:fixed; left:0; top:0; bottom:0; z-index:150; transform:translateX(-100%); transition:transform .2s ease;
+    width:260px !important;
+  }
+  .sidebar.mobile-open{ transform:translateX(0); }
+  .sidebar-toggle{ display:none; }
+  #app.active{ display:block; height:auto; min-height:100vh;}
+  .main-col{ height:auto; }
+  .content{ overflow:visible; padding:18px 16px 90px; }
+  .mobile-menu-btn{ display:flex; }
+  .topbar-search{ display:none; }
+  .topbar{ padding:0 14px; gap:12px;}
+  .sync-pill{ display:none; }
+  .stat-grid{ grid-template-columns:1fr 1fr; }
+  .field-grid, .field-grid-3{ grid-template-columns:1fr; }
+  .analytics-grid{ grid-template-columns:1fr; }
+  .modal{ width:100%; max-height:94vh; }
+  .drawer{ width:100vw; }
+  .mobile-bottom-nav{
+    display:flex; position:fixed; bottom:0; left:0; right:0; height:calc(60px + env(safe-area-inset-bottom)); background:var(--bg2);
+    border-top:1px solid var(--border); z-index:120; padding:0 4px; padding-bottom:env(safe-area-inset-bottom);
+  }
+  .mbn-item{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--text2); font-size:10px; font-weight:600;}
+  .mbn-item svg{ width:19px; height:19px;}
+  .mbn-item.active{ color:var(--text); }
+  #sidebar-scrim{ position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:140; display:none;}
+  #sidebar-scrim.active{ display:block; }
+  #palette-overlay{ padding-top:8vh; }
+  .overdue-banner{ flex-wrap:wrap; }
+  .ob-actions{ margin-left:0 !important; width:100%; }
+}
+@media (max-width: 480px){
+  .stat-grid{ grid-template-columns:1fr 1fr; gap:10px;}
+  .stat-card{ padding:14px;}
+  .stat-card .value{ font-size:24px;}
+  .quick-add{ padding:12px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h1>TaskFlow</h1>
+    <p>Your intelligent productivity workspace.</p>
+    <button class="btn-google" id="google-login-btn">
+      <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.6 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-1.9 14.3-5.1l-6.6-5.4C29.6 35.4 26.9 36 24 36c-5.3 0-9.7-3.4-11.3-8.1l-6.6 5.1C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.6 5.4C41.6 35.9 44 30.4 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>
+      Continue with Google
+    </button>
+    <div class="login-sub">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+      Secure Google authentication
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app">
+  <div id="sidebar-scrim"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="brand-name">TaskFlow</span>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav">
+      <div class="nav-section-title">Workspace</div>
+      <a class="nav-item" data-view="dashboard" data-icon="layout-dashboard"><span class="nav-label">Dashboard</span></a>
+      <a class="nav-item" data-view="tasks" data-icon="list-checks"><span class="nav-label">Tasks</span></a>
+      <a class="nav-item" data-view="today" data-icon="sun"><span class="nav-label">Today</span></a>
+      <a class="nav-item" data-view="upcoming" data-icon="calendar-clock"><span class="nav-label">Upcoming</span></a>
+      <a class="nav-item" data-view="calendar" data-icon="calendar"><span class="nav-label">Calendar</span></a>
+      <a class="nav-item" data-view="projects" data-icon="folder-kanban"><span class="nav-label">Projects</span></a>
+      <a class="nav-item" data-view="habits" data-icon="repeat"><span class="nav-label">Habits</span></a>
+      <a class="nav-item" data-view="focus" data-icon="timer"><span class="nav-label">Focus</span></a>
+      <div class="sidebar-divider"></div>
+      <a class="nav-item" data-view="gmail" data-icon="mail"><span class="nav-label">Gmail</span></a>
+      <a class="nav-item" data-view="google-tasks" data-icon="check-square"><span class="nav-label">Google Tasks</span></a>
+      <div class="sidebar-divider"></div>
+      <a class="nav-item" data-view="notifications" data-icon="bell"><span class="nav-label">Notifications</span></a>
+      <a class="nav-item" data-view="analytics" data-icon="bar-chart-2"><span class="nav-label">Analytics</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="nav-item" data-view="settings" data-icon="settings" style="margin-bottom:4px;"><span class="nav-label">Settings</span></a>
+      <button class="sidebar-toggle" id="sidebar-toggle-btn" title="Collapse sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3v18M15 9l-3 3 3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button class="mobile-menu-btn icon-btn" id="mobile-menu-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/></svg>
+      </button>
+      <div class="page-title" id="page-title">Dashboard</div>
+      <div class="topbar-search" id="topbar-search-open">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+        <input id="global-search" placeholder="Search tasks, projects, notes…" readonly>
+        <span class="kbd">Ctrl K</span>
+      </div>
+      <div class="topbar-right">
+        <div class="sync-pill"><span class="dot"></span><span id="sync-text">Synced</span></div>
+        <button class="icon-btn" id="notif-bell-btn" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+          <span class="notif-dot" id="notif-dot"></span>
+        </button>
+        <div class="avatar" id="user-avatar">Z</div>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- DASHBOARD -->
+      <section class="view" id="view-dashboard">
+        <div style="margin-bottom:22px;">
+          <div style="color:var(--text2); font-size:13px; margin-bottom:4px;" id="dash-date"></div>
+          <h2 style="font-size:26px; font-weight:800; letter-spacing:-0.02em;" id="dash-greeting">Good evening.</h2>
+          <div style="color:var(--text2); font-size:13.5px; margin-top:4px;">Here is what needs your attention.</div>
+        </div>
+
+        <div class="quick-add">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+          <input id="quick-add-input" placeholder="What needs to be done? Try “Send client email tomorrow at 10 AM”">
+          <button class="btn btn-primary btn-sm" id="quick-add-btn">Add</button>
+        </div>
+
+        <div id="install-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="ib-text"><b>Install TaskFlow</b>Add it to your home screen for a full-screen, app-like experience.</div>
+          <button class="btn btn-primary btn-sm" id="install-btn">Install</button>
+          <button class="icon-btn" id="install-dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <div id="dash-overdue-banner"></div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><div class="label">Today</div><div class="value" id="stat-today">0</div></div>
+          <div class="stat-card"><div class="label">Completed</div><div class="value" id="stat-completed">0</div></div>
+          <div class="stat-card overdue"><div class="label">Overdue</div><div class="value" id="stat-overdue">0</div></div>
+          <div class="stat-card"><div class="label">Upcoming</div><div class="value" id="stat-upcoming">0</div></div>
+        </div>
+
+        <div class="section-title">Your Next Focus</div>
+        <div id="dash-focus-card"></div>
+
+        <div class="row-between" style="margin-top:28px;">
+          <div class="section-title" style="margin:0;">Today's Tasks</div>
+          <button class="btn btn-sm" data-view-link="today">View all</button>
+        </div>
+        <div class="task-list" id="dash-today-list"></div>
+      </section>
+
+      <!-- TASKS -->
+      <section class="view" id="view-tasks">
+        <div class="row-between" style="margin-bottom:18px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;" id="task-filters"></div>
+          <button class="btn btn-primary" id="new-task-btn-tasks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>New Task
+          </button>
+        </div>
+        <div class="task-list" id="all-tasks-list"></div>
+      </section>
+
+      <!-- TODAY -->
+      <section class="view" id="view-today">
+        <div id="today-groups"></div>
+        <div class="group-label" style="margin-top:26px;">Completed Today</div>
+        <div class="task-list" id="today-completed-list"></div>
+      </section>
+
+      <!-- UPCOMING -->
+      <section class="view" id="view-upcoming">
+        <div id="upcoming-groups"></div>
+      </section>
+
+      <!-- CALENDAR -->
+      <section class="view" id="view-calendar">
+        <div class="row-between" style="margin-bottom:18px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <button class="icon-btn" id="cal-prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div id="cal-month-label" style="font-weight:700; font-size:15px; min-width:150px; text-align:center;"></div>
+            <button class="icon-btn" id="cal-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <button class="btn btn-sm" id="cal-today-btn">Today</button>
+        </div>
+        <div id="cal-grid"></div>
+      </section>
+
+      <!-- PROJECTS -->
+      <section class="view" id="view-projects">
+        <div class="row-between" style="margin-bottom:18px;">
+          <div></div>
+          <button class="btn btn-primary" id="new-project-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>New Project
+          </button>
+        </div>
+        <div class="project-grid" id="project-grid"></div>
+      </section>
+
+      <!-- HABITS -->
+      <section class="view" id="view-habits">
+        <div class="row-between" style="margin-bottom:18px;">
+          <div></div>
+          <button class="btn btn-primary" id="new-habit-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>New Habit
+          </button>
+        </div>
+        <div id="habits-list"></div>
+      </section>
+
+      <!-- FOCUS -->
+      <section class="view" id="view-focus">
+        <div class="focus-timer-wrap">
+          <div id="focus-task-label" class="focus-task-name">Choose a task to focus on</div>
+          <div class="timer-ring">
+            <svg viewBox="0 0 260 260">
+              <circle class="timer-bg" cx="130" cy="130" r="115"></circle>
+              <circle class="timer-fg" id="timer-circle" cx="130" cy="130" r="115"></circle>
+            </svg>
+            <div class="timer-center">
+              <div class="timer-num" id="timer-display">25:00</div>
+              <div class="timer-label" id="timer-mode-label">Focus session</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; margin-bottom:10px;">
+            <button class="btn btn-primary" id="timer-start-btn">Start</button>
+            <button class="btn" id="timer-pause-btn" style="display:none;">Pause</button>
+            <button class="btn" id="timer-finish-btn">Finish</button>
+            <button class="btn btn-ghost" id="timer-exit-btn">Exit</button>
+          </div>
+          <div class="focus-select">
+            <label style="font-size:12px; color:var(--text2); display:block; margin-bottom:6px; font-weight:600;">Focus on</label>
+            <select class="field-input" id="focus-task-select" style="width:100%;"></select>
+            <div style="display:flex; gap:10px; margin-top:14px;">
+              <div style="flex:1;">
+                <label style="font-size:12px; color:var(--text2); display:block; margin-bottom:6px; font-weight:600;">Duration</label>
+                <select class="field-input" id="focus-duration-select" style="width:100%;">
+                  <option value="25">25 min</option>
+                  <option value="50">50 min</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div style="flex:1;">
+                <label style="font-size:12px; color:var(--text2); display:block; margin-bottom:6px; font-weight:600;">Break</label>
+                <select class="field-input" id="focus-break-select" style="width:100%;">
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GMAIL -->
+      <section class="view" id="view-gmail">
+        <div class="config-panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <h3>Gmail — configuration required</h3>
+          <p>Reading your inbox and turning emails into tasks needs a real Gmail API connection, which can't run inside a static front-end file. To make this work you'd need a backend that:</p>
+          <ul class="config-list">
+            <li>Registers a Google Cloud project with the Gmail API enabled</li>
+            <li>Completes Google OAuth and stores tokens server-side</li>
+            <li>Exposes a secure endpoint TaskFlow calls to list/read messages</li>
+            <li>Sends message content to an AI model to extract tasks (with your consent)</li>
+          </ul>
+          <p>Nothing here is faked — this screen stays empty until that's wired up.</p>
+        </div>
+      </section>
+
+      <!-- GOOGLE TASKS -->
+      <section class="view" id="view-google-tasks">
+        <div class="config-panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          <h3>Google Tasks — configuration required</h3>
+          <p>Two-way sync needs the Google Tasks API and OAuth credentials on a server, not just this browser page.</p>
+          <ul class="config-list">
+            <li>Google OAuth Client ID / Secret (server-side)</li>
+            <li>Google Tasks API enabled on your Cloud project</li>
+            <li>A sync worker mapping TaskFlow IDs ↔ Google Task IDs</li>
+          </ul>
+          <button class="btn" disabled style="opacity:.5; cursor:not-allowed;">Connect Google Tasks</button>
+        </div>
+      </section>
+
+      <!-- NOTIFICATIONS -->
+      <section class="view" id="view-notifications">
+        <div id="notifications-list"></div>
+      </section>
+
+      <!-- ANALYTICS -->
+      <section class="view" id="view-analytics">
+        <div class="analytics-grid">
+          <div class="chart-card">
+            <h4>Tasks completed (7 days)</h4>
+            <div class="bars" id="chart-completed"></div>
+            <div class="bars-labels" id="chart-completed-labels"></div>
+          </div>
+          <div class="chart-card">
+            <h4>Tasks by priority</h4>
+            <div class="bars" id="chart-priority"></div>
+            <div class="bars-labels" id="chart-priority-labels"></div>
+          </div>
+          <div class="chart-card">
+            <h4>Tasks by project</h4>
+            <div class="bars" id="chart-project"></div>
+            <div class="bars-labels" id="chart-project-labels"></div>
+          </div>
+          <div class="chart-card">
+            <h4>Focus sessions</h4>
+            <div class="bars" id="chart-focus"></div>
+            <div class="bars-labels" id="chart-focus-labels"></div>
+          </div>
+        </div>
+        <div class="section-title">Productivity insights</div>
+        <div class="card" id="insights-card" style="line-height:1.7; font-size:13.5px; color:var(--text2);"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="settings-section">
+          <div class="section-title">App</div>
+          <div class="card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Install as app</div><div class="settings-row-sub" id="install-status-text">Add TaskFlow to your home screen</div></div>
+              <button class="btn btn-sm" id="settings-install-btn">Install</button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Offline mode</div><div class="settings-row-sub">Once installed, cached pages load without a connection</div></div>
+              <span class="pill" id="offline-support-pill">Supported</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Account</div>
+          <div class="card">
+            <div class="settings-row">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <div class="avatar" id="settings-avatar">Z</div>
+                <div>
+                  <div class="settings-row-label" id="settings-name">Zaid</div>
+                  <div class="settings-row-sub" id="settings-email">zaid@gmail.com</div>
+                </div>
+              </div>
+              <button class="btn btn-sm btn-danger" id="logout-btn">Log out</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Notifications</div>
+          <div class="card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Browser notifications</div><div class="settings-row-sub">Requires permission from your browser</div></div>
+              <button class="switch" id="setting-browser-notif"></button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Task reminders</div></div>
+              <button class="switch on" id="setting-task-reminders"></button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Overdue notifications</div></div>
+              <button class="switch on" id="setting-overdue-notif"></button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Sound</div></div>
+              <button class="switch on" id="setting-sound"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Tasks</div>
+          <div class="card">
+            <div class="settings-row">
+              <div class="settings-row-label">Default reminder</div>
+              <select class="mini" id="setting-default-reminder">
+                <option>No reminder</option><option selected>15 minutes before</option><option>30 minutes before</option><option>1 hour before</option><option>1 day before</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-label">Default priority</div>
+              <select class="mini" id="setting-default-priority">
+                <option selected>None</option><option>Low</option><option>Medium</option><option>High</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Google</div>
+          <div class="card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Gmail</div><div class="settings-row-sub">Not connected — needs backend setup</div></div>
+              <button class="btn btn-sm" disabled style="opacity:.5;">Connect</button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Google Tasks</div><div class="settings-row-sub">Not connected — needs backend setup</div></div>
+              <button class="btn btn-sm" disabled style="opacity:.5;">Connect</button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Google Calendar</div><div class="settings-row-sub">Not connected — needs backend setup</div></div>
+              <button class="btn btn-sm" disabled style="opacity:.5;">Connect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">AI</div>
+          <div class="card">
+            <div class="settings-row"><div class="settings-row-label">Email analysis</div><button class="switch" id="setting-ai-email"></button></div>
+            <div class="settings-row"><div class="settings-row-label">Daily planner</div><button class="switch on" id="setting-ai-planner"></button></div>
+            <div class="settings-row"><div class="settings-row-label">Weekly review</div><button class="switch on" id="setting-ai-review"></button></div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Appearance</div>
+          <div class="card">
+            <div class="settings-row">
+              <div class="settings-row-label">Density</div>
+              <select class="mini" id="setting-density"><option selected>Comfortable</option><option>Compact</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">Data</div>
+          <div class="card">
+            <div class="settings-row">
+              <div><div class="settings-row-label">Export data</div><div class="settings-row-sub">Download everything as JSON</div></div>
+              <button class="btn btn-sm" id="export-json-btn">Export JSON</button>
+            </div>
+            <div class="settings-row">
+              <div><div class="settings-row-label">Delete all data</div><div class="settings-row-sub">This can't be undone</div></div>
+              <button class="btn btn-sm btn-danger" id="delete-all-btn">Delete all</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title">About</div>
+          <div class="card" style="font-size:12.5px; color:var(--text2); line-height:1.7;">
+            TaskFlow v1.0 — a front-end productivity workspace. Task data lives in this browser tab's memory only (nothing is sent to a server), so it resets on reload unless you export it. Google/Gmail/AI integrations require a real backend and API keys and are intentionally left unconfigured rather than faked.
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+    <a class="mbn-item" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Home</span></a>
+    <a class="mbn-item" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Today</span></a>
+    <a class="mbn-item" data-view="new-task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8" stroke-linecap="round"/></svg><span>Add</span></a>
+    <a class="mbn-item" data-view="focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3" stroke-linecap="round"/></svg><span>Focus</span></a>
+    <a class="mbn-item" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Settings</span></a>
+  </nav>
+</div>
+
+<!-- ============ NEW / EDIT TASK MODAL ============ -->
+<div class="overlay" id="task-modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="task-modal-title">New Task</h3>
+      <button class="icon-btn" id="task-modal-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Task title</label><input id="f-title" placeholder="e.g. Send final files to client"></div>
+      <div class="field"><label>Description</label><textarea id="f-desc" placeholder="Optional notes…"></textarea></div>
+      <div class="field-grid">
+        <div class="field"><label>Date</label><input type="date" id="f-date"></div>
+        <div class="field"><label>Time</label><input type="time" id="f-time"></div>
+      </div>
+      <div class="field-grid-3">
+        <div class="field"><label>Priority</label>
+          <select id="f-priority"><option>None</option><option>Low</option><option>Medium</option><option>High</option></select>
+        </div>
+        <div class="field"><label>Category</label>
+          <select id="f-category"><option>Work</option><option>Personal</option><option>Study</option><option>Projects</option><option>Finance</option><option>Important</option></select>
+        </div>
+        <div class="field"><label>Project</label>
+          <select id="f-project"><option value="">No project</option></select>
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>Reminder</label>
+          <select id="f-reminder"><option>No reminder</option><option selected>15 minutes before</option><option>5 minutes before</option><option>30 minutes before</option><option>1 hour before</option><option>1 day before</option></select>
+        </div>
+        <div class="field"><label>Estimated duration</label>
+          <select id="f-duration"><option>15 min</option><option>30 min</option><option selected>1 hour</option><option>2 hours</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Recurring</label>
+        <select id="f-recurring"><option>Does not repeat</option><option>Daily</option><option>Weekdays</option><option>Weekly</option><option>Monthly</option></select>
+      </div>
+      <div class="field"><label>Subtasks (one per line)</label><textarea id="f-subtasks" placeholder="Check model&#10;Check lighting&#10;Render"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="task-modal-cancel">Cancel</button>
+      <button class="btn btn-primary" id="task-modal-save">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TASK DETAILS DRAWER ============ -->
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<div class="drawer" id="task-drawer">
+  <div class="drawer-header">
+    <h3 style="font-size:15px; font-weight:700;">Task details</h3>
+    <button class="icon-btn" id="drawer-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-actions" id="drawer-actions"></div>
+</div>
+
+<!-- ============ NEW PROJECT MODAL ============ -->
+<div class="overlay" id="project-modal-overlay">
+  <div class="modal" style="width:440px;">
+    <div class="modal-header"><h3>New Project</h3><button class="icon-btn" id="project-modal-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg></button></div>
+    <div class="modal-body">
+      <div class="field"><label>Project name</label><input id="p-name" placeholder="e.g. Nfinite"></div>
+      <div class="field"><label>Description</label><textarea id="p-desc"></textarea></div>
+      <div class="field"><label>Deadline</label><input type="date" id="p-deadline"></div>
+    </div>
+    <div class="modal-footer"><button class="btn" id="project-modal-cancel">Cancel</button><button class="btn btn-primary" id="project-modal-save">Create Project</button></div>
+  </div>
+</div>
+
+<!-- ============ NEW HABIT MODAL ============ -->
+<div class="overlay" id="habit-modal-overlay">
+  <div class="modal" style="width:400px;">
+    <div class="modal-header"><h3>New Habit</h3><button class="icon-btn" id="habit-modal-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg></button></div>
+    <div class="modal-body">
+      <div class="field"><label>Habit name</label><input id="h-name" placeholder="e.g. Exercise"></div>
+      <div class="field"><label>Schedule</label><select id="h-schedule"><option>Every day</option><option>Weekdays</option><option>Weekends</option></select></div>
+    </div>
+    <div class="modal-footer"><button class="btn" id="habit-modal-cancel">Cancel</button><button class="btn btn-primary" id="habit-modal-save">Create Habit</button></div>
+  </div>
+</div>
+
+<!-- ============ REMINDER ALARM MODAL ============ -->
+<div class="overlay" id="reminder-modal">
+  <div class="modal">
+    <div class="modal-body" style="text-align:center; padding-top:30px;">
+      <div class="reminder-badge" style="margin-left:auto; margin-right:auto;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.06em; font-weight:700; margin-bottom:8px;">Task Reminder</div>
+      <div style="font-size:18px; font-weight:700; margin-bottom:6px;" id="reminder-modal-title">Task title</div>
+      <div style="font-size:13px; color:var(--text2);" id="reminder-modal-due">Due at —</div>
+    </div>
+    <div class="modal-footer" style="justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-primary" id="reminder-complete-btn">Mark Complete</button>
+      <button class="btn" id="reminder-snooze5-btn">Snooze 5 min</button>
+      <button class="btn" id="reminder-snooze15-btn">Snooze 15 min</button>
+      <button class="btn btn-ghost" id="reminder-dismiss-btn">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ COMMAND PALETTE ============ -->
+<div class="overlay" id="palette-overlay">
+  <div class="palette">
+    <div class="palette-input">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+      <input id="palette-input" placeholder="Type a command or search…">
+    </div>
+    <div class="palette-list" id="palette-list"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+(function(){
+
+/* ============================================================
+   STATE  (in-memory only — this is a static file, no backend)
+============================================================ */
+const state = {
+  user: { name:"Zaid", email:"zaid@gmail.com" },
+  view: "dashboard",
+  tasks: [],
+  projects: [],
+  habits: [],
+  notifications: [],
+  focusSessions: [], // {date}
+  settings: {
+    browserNotif:false, taskReminders:true, overdueNotif:true, sound:true,
+    defaultReminder:"15 minutes before", defaultPriority:"None", density:"Comfortable",
+    aiEmail:false, aiPlanner:true, aiReview:true
+  },
+  taskFilter: "all",
+  calMonth: new Date().getMonth(),
+  calYear: new Date().getFullYear(),
+  timer: { running:false, seconds:25*60, total:25*60, mode:"focus", interval:null, taskId:null },
+  editingTaskId: null,
+  drawerTaskId: null
+};
+
+const uid = () => Math.random().toString(36).slice(2,10);
+function fmtDate(d){ return d.toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'}); }
+function toast(msg, icon="check"){
+  const el = document.createElement('div'); el.className='toast';
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .2s'; setTimeout(()=>el.remove(),200); }, 2600);
+}
+function icons(){ if(window.lucide) lucide.createIcons(); }
+
+/* ============================================================
+   PERSISTENCE (localStorage — this is now an installed PWA
+   running from its own origin, not a claude.ai artifact preview)
+============================================================ */
+const STORAGE_KEY = 'taskflow-data-v1';
+function saveState(){
+  try{
+    const payload = { tasks:state.tasks, projects:state.projects, habits:state.habits, notifications:state.notifications, focusSessions:state.focusSessions, settings:state.settings, user:state.user };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }catch(e){ /* storage unavailable — app still works in-memory for this session */ }
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    Object.assign(state, { tasks:data.tasks||[], projects:data.projects||[], habits:data.habits||[], notifications:data.notifications||[], focusSessions:data.focusSessions||[], settings:{...state.settings, ...(data.settings||{})}, user:data.user||state.user });
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ============================================================
+   SEED DATA
+============================================================ */
+function seed(){
+  const now = new Date();
+  const mk = (h,m,dayOffset=0) => { const d=new Date(now); d.setDate(d.getDate()+dayOffset); d.setHours(h,m,0,0); return d.toISOString(); };
+
+  state.projects = [
+    { id:uid(), name:"Nfinite", desc:"3D visualization studio work", deadline:"" },
+    { id:uid(), name:"Fiverr", desc:"Freelance client work", deadline:"" },
+    { id:uid(), name:"Personal", desc:"Personal life admin", deadline:"" },
+  ];
+  const pNfinite = state.projects[0].id, pFiverr = state.projects[1].id, pPersonal = state.projects[2].id;
+
+  state.tasks = [
+    { id:uid(), title:"Complete final architectural scene", desc:"", due:mk(19,30,0), reminder:"30 minutes before", priority:"High", category:"Projects", project:pNfinite, duration:"2 hours", recurring:"Does not repeat", subtasks:[{t:"Check lighting",done:false},{t:"Check materials",done:true}], completed:false, source:"Manual", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Review final lighting", desc:"", due:mk(19,30,0), reminder:"15 minutes before", priority:"Medium", category:"Projects", project:pNfinite, duration:"30 min", recurring:"Does not repeat", subtasks:[], completed:false, source:"Manual", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Send client email", desc:"", due:mk(10,0,1), reminder:"15 minutes before", priority:"Medium", category:"Work", project:pFiverr, duration:"15 min", recurring:"Does not repeat", subtasks:[], completed:false, source:"AI", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Submit final scene", desc:"", due:mk(10,0,-1), reminder:"15 minutes before", priority:"High", category:"Projects", project:pNfinite, duration:"1 hour", recurring:"Does not repeat", subtasks:[], completed:false, source:"Manual", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Pay invoice", desc:"", due:mk(9,0,3), reminder:"1 day before", priority:"Low", category:"Finance", project:pPersonal, duration:"15 min", recurring:"Does not repeat", subtasks:[], completed:false, source:"Manual", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Review Revit course", desc:"", due:mk(20,0,5), reminder:"No reminder", priority:"Low", category:"Study", project:"", duration:"1 hour", recurring:"Does not repeat", subtasks:[], completed:false, source:"Brain Dump", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Call client Friday", desc:"", due:mk(15,0,2), reminder:"15 minutes before", priority:"Medium", category:"Work", project:pFiverr, duration:"30 min", recurring:"Does not repeat", subtasks:[], completed:false, source:"Voice", createdAt:new Date().toISOString() },
+    { id:uid(), title:"Export final render", desc:"", due:mk(18,0,-2), reminder:"No reminder", priority:"High", category:"Projects", project:pNfinite, duration:"1 hour", recurring:"Does not repeat", subtasks:[], completed:true, source:"Manual", createdAt:new Date().toISOString(), completedAt:mk(17,30,-2) },
+  ];
+  for(let i=0;i<11;i++){
+    state.tasks.push({ id:uid(), title:"Sample completed task "+(i+1), desc:"", due:mk(12,0,-((i%5)+1)), reminder:"No reminder", priority:"Low", category:"Work", project:pFiverr, duration:"30 min", recurring:"Does not repeat", subtasks:[], completed:true, source:"Manual", createdAt:new Date().toISOString(), completedAt:mk(12,30,-((i%5)+1)) });
+  }
+
+  state.habits = [
+    { id:uid(), name:"Exercise", schedule:"Every day", streak:4, best:9, history:[1,1,0,1,1,1,0] },
+    { id:uid(), name:"Study", schedule:"Weekdays", streak:2, best:12, history:[1,0,1,1,0,0,0] },
+    { id:uid(), name:"Portfolio work", schedule:"Every day", streak:6, best:6, history:[1,1,1,1,1,1,0] },
+  ];
+
+  state.notifications = [
+    { id:uid(), cat:"Overdue", text:"“Submit final scene” is overdue", time:"2h ago", read:false },
+    { id:uid(), cat:"Reminders", text:"Reminder set for “Complete final architectural scene”", time:"3h ago", read:false },
+    { id:uid(), cat:"System", text:"Welcome to TaskFlow", time:"1d ago", read:true },
+  ];
+
+  state.focusSessions = [
+    {date: new Date(Date.now()-86400000*1).toDateString()},
+    {date: new Date(Date.now()-86400000*1).toDateString()},
+    {date: new Date(Date.now()-86400000*3).toDateString()},
+    {date: new Date().toDateString()},
+  ];
+}
+
+/* ============================================================
+   NATURAL LANGUAGE QUICK-ADD PARSER (lightweight, on-device)
+============================================================ */
+function parseQuickAdd(raw){
+  let text = raw.trim();
+  let title = text, due=null, priority=state.settings.defaultPriority;
+
+  const now = new Date();
+  const dayNames = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+
+  // time
+  let hour=null, min=0;
+  const timeMatch = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if(timeMatch){
+    hour = parseInt(timeMatch[1],10);
+    min = timeMatch[2] ? parseInt(timeMatch[2],10) : 0;
+    const ap = timeMatch[3].toLowerCase();
+    if(ap==='pm' && hour<12) hour+=12;
+    if(ap==='am' && hour===12) hour=0;
+    text = text.replace(timeMatch[0],'').trim();
+  }
+
+  // relative day
+  let targetDate = new Date(now);
+  let dayFound=false;
+  if(/\btomorrow\b/i.test(text)){ targetDate.setDate(now.getDate()+1); text=text.replace(/\btomorrow\b/i,'').trim(); dayFound=true; }
+  else if(/\btoday\b/i.test(text)){ text=text.replace(/\btoday\b/i,'').trim(); dayFound=true; }
+  else{
+    for(let i=0;i<dayNames.length;i++){
+      const re = new RegExp('\\bon\\s+'+dayNames[i]+'\\b|\\b'+dayNames[i]+'\\b','i');
+      if(re.test(text)){
+        let diff = (i - now.getDay() + 7) % 7; if(diff===0) diff=7;
+        targetDate.setDate(now.getDate()+diff);
+        text = text.replace(re,'').trim(); dayFound=true; break;
+      }
+    }
+  }
+  // "in N days"
+  const inDays = text.match(/\bin (\d+) days?\b/i);
+  if(inDays){ targetDate.setDate(now.getDate()+parseInt(inDays[1],10)); text=text.replace(inDays[0],'').trim(); dayFound=true; }
+
+  if(hour!==null){
+    targetDate.setHours(hour,min,0,0);
+    due = targetDate.toISOString();
+  } else if(dayFound){
+    targetDate.setHours(9,0,0,0);
+    due = targetDate.toISOString();
+  }
+
+  // priority keywords
+  if(/\burgent\b|\bhigh priority\b|\basap\b/i.test(text)){ priority="High"; text=text.replace(/\burgent\b|\bhigh priority\b|\basap\b/ig,'').trim(); }
+
+  // cleanup filler words
+  text = text.replace(/\s+at\s*$/,'').replace(/\s+on\s*$/,'').replace(/\s{2,}/g,' ').trim();
+  title = text.charAt(0).toUpperCase()+text.slice(1);
+
+  return { title: title || raw, due, priority };
+}
+
+/* ============================================================
+   TASK HELPERS
+============================================================ */
+function isSameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function activeTasks(){ return state.tasks.filter(t=>!t.completed); }
+function todaysTasks(){ const now=new Date(); return activeTasks().filter(t=>t.due && isSameDay(new Date(t.due), now)); }
+function overdueTasks(){ const now=new Date(); return activeTasks().filter(t=>t.due && new Date(t.due) < now && !isSameDay(new Date(t.due), now)); }
+function upcomingTasks(){ const now=new Date(); return activeTasks().filter(t=>t.due && new Date(t.due) > now && !isSameDay(new Date(t.due), now)); }
+function completedTasks(){ return state.tasks.filter(t=>t.completed).sort((a,b)=> new Date(b.completedAt||b.createdAt) - new Date(a.completedAt||a.createdAt)); }
+function projectName(id){ const p=state.projects.find(p=>p.id===id); return p?p.name:""; }
+function fmtTime(iso){ if(!iso) return ""; const d=new Date(iso); return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
+function fmtShortDate(iso){ if(!iso) return ""; const d=new Date(iso); return d.toLocaleDateString(undefined,{month:'short', day:'numeric'}); }
+
+function taskMetaHTML(t){
+  const parts=[];
+  if(t.due) parts.push(`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>${fmtShortDate(t.due)} ${fmtTime(t.due)}</span>`);
+  if(t.reminder && t.reminder!=="No reminder") parts.push(`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>${t.reminder}</span>`);
+  if(t.project) parts.push(`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>${projectName(t.project)}</span>`);
+  if(t.source) parts.push(`<span>${t.source}</span>`);
+  return parts.join('');
+}
+function priorityClass(p){ return (p||"None").toLowerCase(); }
+
+function renderTaskRow(t, opts={}){
+  const overdue = t.due && !t.completed && new Date(t.due) < new Date() && !isSameDay(new Date(t.due), new Date());
+  return `<div class="task-row ${t.completed?'completed':''}" data-task="${t.id}">
+    <button class="checkbox ${t.completed?'checked':''}" data-toggle="${t.id}" aria-label="Toggle complete">
+      ${t.completed?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+    </button>
+    <span class="priority-dot ${priorityClass(t.priority)}" title="${t.priority||'None'} priority" style="margin-top:6px;"></span>
+    <div class="task-main" data-open="${t.id}">
+      <div class="task-title">${escapeHtml(t.title)}${overdue?' <span style="color:var(--danger); font-size:11px; font-weight:700;">· OVERDUE</span>':''}</div>
+      <div class="task-meta">${taskMetaHTML(t)}</div>
+    </div>
+    <div class="task-actions">
+      <button class="icon-btn btn-sm" data-open="${t.id}" title="Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>`;
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function renderTaskList(container, tasks, emptyMsg){
+  if(!tasks.length){ container.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><p>${emptyMsg}</p></div>`; return; }
+  container.innerHTML = tasks.map(t=>renderTaskRow(t)).join('');
+}
+function bindTaskRowEvents(container){
+  container.querySelectorAll('[data-toggle]').forEach(el=>{
+    el.onclick = (e)=>{ e.stopPropagation(); toggleComplete(el.dataset.toggle); };
+  });
+  container.querySelectorAll('[data-open]').forEach(el=>{
+    el.onclick = ()=> openDrawer(el.dataset.open);
+  });
+}
+
+function toggleComplete(id){
+  const t = state.tasks.find(t=>t.id===id); if(!t) return;
+  t.completed = !t.completed;
+  t.completedAt = t.completed ? new Date().toISOString() : null;
+  toast(t.completed ? "Task completed" : "Task reopened");
+  renderAll();
+}
+function deleteTask(id){
+  state.tasks = state.tasks.filter(t=>t.id!==id);
+  closeDrawer(); toast("Task deleted"); renderAll();
+}
+
+/* ============================================================
+   RENDER: DASHBOARD
+============================================================ */
+function renderDashboard(){
+  const now = new Date();
+  document.getElementById('dash-date').textContent = fmtDate(now);
+  const h = now.getHours();
+  const greet = h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+  document.getElementById('dash-greeting').textContent = `${greet}, ${state.user.name.split(' ')[0]}.`;
+
+  document.getElementById('stat-today').textContent = todaysTasks().length;
+  document.getElementById('stat-completed').textContent = completedTasks().length;
+  document.getElementById('stat-overdue').textContent = overdueTasks().length;
+  document.getElementById('stat-upcoming').textContent = upcomingTasks().length;
+
+  const ov = overdueTasks();
+  const banner = document.getElementById('dash-overdue-banner');
+  if(ov.length){
+    banner.innerHTML = `<div class="overdue-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+      <div><div class="ob-title">${ov.length} task${ov.length>1?'s':''} need${ov.length>1?'':'s'} attention</div><div class="ob-sub">${escapeHtml(ov[0].title)}${ov.length>1?` and ${ov.length-1} more`:''}</div></div>
+      <div class="ob-actions"><button class="btn btn-sm" data-view-link="today">Review</button></div>
+    </div>`;
+    banner.querySelector('[data-view-link]').onclick = ()=> switchView('today');
+  } else { banner.innerHTML = ''; }
+
+  const focusTask = pickNextBestTask();
+  const focusEl = document.getElementById('dash-focus-card');
+  if(focusTask){
+    focusEl.innerHTML = `<div class="focus-card">
+      <div class="focus-eyebrow">Your Next Focus</div>
+      <div class="focus-title">${escapeHtml(focusTask.title)}</div>
+      <div class="focus-meta">
+        <span class="pill ${priorityClass(focusTask.priority)}">${focusTask.priority||'None'} priority</span>
+        ${focusTask.due?`<span class="pill">${fmtTime(focusTask.due)}</span>`:''}
+        ${focusTask.reminder && focusTask.reminder!=="No reminder" ? `<span class="pill">Reminder ${focusTask.reminder}</span>`:''}
+      </div>
+      <div class="focus-actions">
+        <button class="btn btn-primary" id="dash-focus-now">Focus Now</button>
+        <button class="btn" data-open="${focusTask.id}">View Task</button>
+      </div>
+    </div>`;
+    focusEl.querySelector('#dash-focus-now').onclick = ()=> startFocusOn(focusTask.id);
+    focusEl.querySelector('[data-open]').onclick = ()=> openDrawer(focusTask.id);
+  } else {
+    focusEl.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/></svg><p>You're all caught up.</p></div>`;
+  }
+
+  const list = document.getElementById('dash-today-list');
+  const today = todaysTasks().sort((a,b)=> new Date(a.due)-new Date(b.due));
+  renderTaskList(list, today.slice(0,6), "You're all caught up.");
+  bindTaskRowEvents(list);
+}
+function pickNextBestTask(){
+  const cands = activeTasks().filter(t=>t.due);
+  if(!cands.length) return activeTasks()[0] || null;
+  const order = {High:0, Medium:1, Low:2, None:3};
+  cands.sort((a,b)=>{
+    const pa=order[a.priority||'None'], pb=order[b.priority||'None'];
+    if(pa!==pb) return pa-pb;
+    return new Date(a.due)-new Date(b.due);
+  });
+  return cands[0];
+}
+
+/* ============================================================
+   RENDER: TASKS (all, with filters)
+============================================================ */
+const TASK_FILTERS = [
+  {id:'all', label:'All'}, {id:'active', label:'Active'}, {id:'high', label:'High priority'},
+  {id:'noreminder', label:'No reminder'}, {id:'completed', label:'Completed'},
+];
+function renderTasksView(){
+  const wrap = document.getElementById('task-filters');
+  wrap.innerHTML = TASK_FILTERS.map(f=>`<button class="btn btn-sm ${state.taskFilter===f.id?'btn-primary':''}" data-filter="${f.id}">${f.label}</button>`).join('');
+  wrap.querySelectorAll('[data-filter]').forEach(b=> b.onclick=()=>{ state.taskFilter=b.dataset.filter; renderTasksView(); });
+
+  let tasks = state.tasks.slice();
+  if(state.taskFilter==='active') tasks = tasks.filter(t=>!t.completed);
+  else if(state.taskFilter==='high') tasks = tasks.filter(t=>!t.completed && t.priority==='High');
+  else if(state.taskFilter==='noreminder') tasks = tasks.filter(t=>!t.completed && (!t.reminder||t.reminder==='No reminder'));
+  else if(state.taskFilter==='completed') tasks = tasks.filter(t=>t.completed);
+  else tasks = tasks.filter(t=>!t.completed);
+
+  tasks.sort((a,b)=> new Date(a.due||8.64e15) - new Date(b.due||8.64e15));
+  const list = document.getElementById('all-tasks-list');
+  renderTaskList(list, tasks, "No tasks match this filter.");
+  bindTaskRowEvents(list);
+}
+
+/* ============================================================
+   RENDER: TODAY
+============================================================ */
+function renderToday(){
+  const groups = {Morning:[], Afternoon:[], Evening:[], "No Time":[]};
+  todaysTasks().forEach(t=>{
+    if(!t.due) return groups["No Time"].push(t);
+    const h = new Date(t.due).getHours();
+    if(h<12) groups.Morning.push(t); else if(h<18) groups.Afternoon.push(t); else groups.Evening.push(t);
+  });
+  let html = '';
+  let any=false;
+  Object.entries(groups).forEach(([label, arr])=>{
+    if(!arr.length) return; any=true;
+    arr.sort((a,b)=> new Date(a.due||0) - new Date(b.due||0));
+    html += `<div class="group-label">${label}</div><div class="task-list">${arr.map(renderTaskRow).join('')}</div>`;
+  });
+  const el = document.getElementById('today-groups');
+  el.innerHTML = any ? html : `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/></svg><p>You're all caught up.</p></div>`;
+  bindTaskRowEvents(el);
+
+  const now = new Date();
+  const compl = completedTasks().filter(t=> t.completedAt && isSameDay(new Date(t.completedAt), now));
+  const cList = document.getElementById('today-completed-list');
+  renderTaskList(cList, compl, "No completed tasks yet.");
+  bindTaskRowEvents(cList);
+}
+
+/* ============================================================
+   RENDER: UPCOMING
+============================================================ */
+function renderUpcoming(){
+  const now = new Date();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate()+1);
+  const weekEnd = new Date(now); weekEnd.setDate(now.getDate() + (7-now.getDay()));
+  const groups = {Tomorrow:[], "This Week":[], "Later":[]};
+  upcomingTasks().forEach(t=>{
+    const d = new Date(t.due);
+    if(isSameDay(d, tomorrow)) groups.Tomorrow.push(t);
+    else if(d <= weekEnd) groups["This Week"].push(t);
+    else groups.Later.push(t);
+  });
+  let html=''; let any=false;
+  Object.entries(groups).forEach(([label,arr])=>{
+    if(!arr.length) return; any=true;
+    arr.sort((a,b)=> new Date(a.due)-new Date(b.due));
+    html += `<div class="group-label">${label}</div><div class="task-list">${arr.map(renderTaskRow).join('')}</div>`;
+  });
+  const el = document.getElementById('upcoming-groups');
+  el.innerHTML = any ? html : `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 7V3M16 7V3M3 11h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg><p>No upcoming tasks.</p></div>`;
+  bindTaskRowEvents(el);
+}
+
+/* ============================================================
+   RENDER: CALENDAR
+============================================================ */
+function renderCalendar(){
+  const y = state.calYear, m = state.calMonth;
+  const label = new Date(y,m,1).toLocaleDateString(undefined,{month:'long', year:'numeric'});
+  document.getElementById('cal-month-label').textContent = label;
+  const firstDay = new Date(y,m,1).getDay();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  const today = new Date();
+
+  const tasksByDay = {};
+  state.tasks.forEach(t=>{
+    if(!t.due) return;
+    const d = new Date(t.due);
+    if(d.getFullYear()===y && d.getMonth()===m){
+      const key = d.getDate();
+      (tasksByDay[key] = tasksByDay[key] || []).push(t);
+    }
+  });
+
+  let html = `<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-bottom:6px;">`;
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d=> html += `<div style="text-align:center; font-size:11px; color:var(--text2); font-weight:700; padding:6px 0;">${d}</div>`);
+  html += `</div><div style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px;">`;
+  for(let i=0;i<firstDay;i++) html += `<div></div>`;
+  for(let d=1; d<=daysInMonth; d++){
+    const isToday = today.getFullYear()===y && today.getMonth()===m && today.getDate()===d;
+    const dayTasks = tasksByDay[d] || [];
+    html += `<div style="min-height:88px; background:var(--card); border:1px solid ${isToday?'#4a4a4a':'var(--border)'}; border-radius:8px; padding:8px; overflow:hidden;">
+      <div style="font-size:12px; font-weight:${isToday?'800':'600'}; color:${isToday?'var(--text)':'var(--text2)'}; margin-bottom:6px;">${d}</div>
+      ${dayTasks.slice(0,2).map(t=>`<div style="font-size:10.5px; padding:2px 5px; background:#1e1e1e; border-radius:4px; margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${t.completed?'opacity:.4; text-decoration:line-through;':''}">${escapeHtml(t.title)}</div>`).join('')}
+      ${dayTasks.length>2?`<div style="font-size:10px; color:var(--text2);">+${dayTasks.length-2} more</div>`:''}
+    </div>`;
+  }
+  html += `</div>`;
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+/* ============================================================
+   RENDER: PROJECTS
+============================================================ */
+function renderProjects(){
+  const grid = document.getElementById('project-grid');
+  if(!state.projects.length){ grid.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg><p>No projects yet.</p></div>`; return; }
+  grid.innerHTML = state.projects.map(p=>{
+    const tasks = state.tasks.filter(t=>t.project===p.id);
+    const done = tasks.filter(t=>t.completed).length;
+    const pct = tasks.length ? Math.round(done/tasks.length*100) : 0;
+    return `<div class="project-card" data-project="${p.id}">
+      <div class="pname">${escapeHtml(p.name)}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="pstats"><span>${pct}% complete</span><span>${tasks.length} tasks · ${done} done</span></div>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('[data-project]').forEach(el=>{
+    el.onclick = ()=>{ state.taskFilter='active'; switchView('tasks'); toast(`Showing ${projectName(el.dataset.project)} tasks in Tasks view`); };
+  });
+}
+
+/* ============================================================
+   RENDER: HABITS
+============================================================ */
+function renderHabits(){
+  const el = document.getElementById('habits-list');
+  if(!state.habits.length){ el.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 2.1l4 4-4 4M3 12.2v-2a4 4 0 014-4h14M7 21.9l-4-4 4-4M21 11.8v2a4 4 0 01-4 4H3"/></svg><p>No habits yet.</p></div>`; return; }
+  const todayIdx = new Date().getDay();
+  el.innerHTML = state.habits.map(h=>{
+    const doneToday = h.history[h.history.length-1]===1;
+    return `<div class="habit-card">
+      <div class="habit-info">
+        <div class="habit-name">${escapeHtml(h.name)}</div>
+        <div class="habit-sub">${h.schedule} · Streak ${h.streak} · Best ${h.best}</div>
+        <div class="streak-boxes" style="margin-top:8px;">${h.history.map(v=>`<div class="streak-box ${v?'on':''}"></div>`).join('')}</div>
+      </div>
+      <button class="habit-check ${doneToday?'done':''}" data-habit="${h.id}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16"><path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('[data-habit]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const h = state.habits.find(h=>h.id===btn.dataset.habit);
+      const idx = h.history.length-1;
+      h.history[idx] = h.history[idx]? 0:1;
+      h.streak = h.history[idx] ? h.streak+1 : Math.max(0,h.streak-1);
+      h.best = Math.max(h.best, h.streak);
+      renderHabits(); toast(h.history[idx] ? "Habit logged" : "Habit unmarked");
+    };
+  });
+}
+
+/* ============================================================
+   RENDER: FOCUS
+============================================================ */
+function populateFocusSelect(){
+  const sel = document.getElementById('focus-task-select');
+  const opts = activeTasks().sort((a,b)=> new Date(a.due||8.64e15)-new Date(b.due||8.64e15));
+  sel.innerHTML = `<option value="">Choose a task…</option>` + opts.map(t=>`<option value="${t.id}" ${state.timer.taskId===t.id?'selected':''}>${escapeHtml(t.title)}</option>`).join('');
+}
+function startFocusOn(taskId){
+  state.timer.taskId = taskId;
+  switchView('focus');
+  populateFocusSelect();
+  updateFocusLabel();
+}
+function updateFocusLabel(){
+  const t = state.tasks.find(t=>t.id===state.timer.taskId);
+  document.getElementById('focus-task-label').textContent = t ? t.title : "Choose a task to focus on";
+}
+const R = 115, CIRC = 2*Math.PI*R;
+function renderTimerRing(){
+  const circle = document.getElementById('timer-circle');
+  circle.style.strokeDasharray = CIRC;
+  const pct = state.timer.total ? state.timer.seconds/state.timer.total : 0;
+  circle.style.strokeDashoffset = CIRC * (1-pct);
+  const mm = String(Math.floor(state.timer.seconds/60)).padStart(2,'0');
+  const ss = String(state.timer.seconds%60).padStart(2,'0');
+  document.getElementById('timer-display').textContent = `${mm}:${ss}`;
+  document.getElementById('timer-mode-label').textContent = state.timer.mode==='focus' ? "Focus session" : "Break";
+}
+function timerTick(){
+  if(state.timer.seconds<=0){
+    clearInterval(state.timer.interval); state.timer.running=false;
+    document.getElementById('timer-start-btn').style.display='inline-flex';
+    document.getElementById('timer-pause-btn').style.display='none';
+    if(state.timer.mode==='focus'){
+      state.focusSessions.push({date:new Date().toDateString()});
+      toast("Focus session complete — nice work");
+    }
+    renderTimerRing();
+    return;
+  }
+  state.timer.seconds--; renderTimerRing();
+}
+
+/* ============================================================
+   RENDER: NOTIFICATIONS
+============================================================ */
+function renderNotifications(){
+  const el = document.getElementById('notifications-list');
+  if(!state.notifications.length){ el.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg><p>No notifications.</p></div>`; return; }
+  el.innerHTML = `<div class="row-between" style="margin-bottom:16px;"><div></div><button class="btn btn-sm" id="mark-all-read">Mark all read</button></div>` +
+  state.notifications.map(n=>`<div class="task-row" style="align-items:center;">
+    <div class="priority-dot ${n.read?'none':'high'}" style="margin-top:0;"></div>
+    <div class="task-main"><div class="task-title" style="font-weight:${n.read?'400':'600'};">${escapeHtml(n.text)}</div><div class="task-meta"><span>${n.cat}</span><span>${n.time}</span></div></div>
+  </div>`).join('');
+  document.getElementById('mark-all-read').onclick = ()=>{ state.notifications.forEach(n=>n.read=true); renderNotifications(); updateNotifDot(); };
+}
+function updateNotifDot(){
+  const unread = state.notifications.some(n=>!n.read);
+  document.getElementById('notif-dot').style.display = unread ? 'block' : 'none';
+}
+
+/* ============================================================
+   RENDER: ANALYTICS
+============================================================ */
+function renderAnalytics(){
+  // completed last 7 days
+  const days = []; const counts = [];
+  for(let i=6;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    days.push(d.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2));
+    counts.push(state.tasks.filter(t=>t.completed && t.completedAt && isSameDay(new Date(t.completedAt), d)).length);
+  }
+  drawBars('chart-completed','chart-completed-labels', counts, days);
+
+  const pOrder=['High','Medium','Low','None'];
+  const pCounts = pOrder.map(p=> activeTasks().filter(t=>(t.priority||'None')===p).length);
+  drawBars('chart-priority','chart-priority-labels', pCounts, pOrder.map(p=>p.slice(0,4)));
+
+  const projLabels = state.projects.map(p=>p.name);
+  const projCounts = state.projects.map(p=> state.tasks.filter(t=>t.project===p.id).length);
+  drawBars('chart-project','chart-project-labels', projCounts, projLabels.map(l=>l.slice(0,5)));
+
+  const fdays=[]; const fcounts=[];
+  for(let i=6;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    fdays.push(d.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2));
+    fcounts.push(state.focusSessions.filter(s=>s.date===d.toDateString()).length);
+  }
+  drawBars('chart-focus','chart-focus-labels', fcounts, fdays);
+
+  const insights = document.getElementById('insights-card');
+  const totalCompleted = completedTasks().length;
+  if(totalCompleted < 5){
+    insights.innerHTML = "Not enough data yet to surface reliable patterns. Keep completing tasks and TaskFlow will start showing insights here.";
+  } else {
+    const hourCounts = {};
+    completedTasks().forEach(t=>{ if(t.completedAt){ const h=new Date(t.completedAt).getHours(); hourCounts[h]=(hourCounts[h]||0)+1; } });
+    const bestHour = Object.entries(hourCounts).sort((a,b)=>b[1]-a[1])[0];
+    const rate = Math.round(totalCompleted/(totalCompleted+overdueTasks().length+1)*100);
+    insights.innerHTML = `
+      ${bestHour ? `You complete most tasks around <strong style="color:var(--text)">${(bestHour[0]%12||12)}${bestHour[0]<12?'am':'pm'}</strong>.<br>` : ''}
+      Your recent completion rate is roughly <strong style="color:var(--text)">${rate}%</strong>.<br>
+      You have <strong style="color:var(--text)">${overdueTasks().length}</strong> overdue task(s) — consider a quick rescheduling pass.
+    `;
+  }
+}
+function drawBars(barsId, labelsId, values, labels){
+  const max = Math.max(1, ...values);
+  document.getElementById(barsId).innerHTML = values.map((v,i)=>`<div class="bar ${i===values.length-1?'fill':''}" style="height:${Math.max(3,(v/max)*100)}%" title="${v}"></div>`).join('');
+  document.getElementById(labelsId).innerHTML = labels.map(l=>`<span>${l}</span>`).join('');
+}
+
+/* ============================================================
+   TASK MODAL
+============================================================ */
+function populateProjectSelect(){
+  const sel = document.getElementById('f-project');
+  sel.innerHTML = `<option value="">No project</option>` + state.projects.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+}
+function openTaskModal(prefill){
+  state.editingTaskId = prefill && prefill.id ? prefill.id : null;
+  populateProjectSelect();
+  document.getElementById('task-modal-title').textContent = state.editingTaskId ? "Edit Task" : "New Task";
+  document.getElementById('task-modal-save').textContent = state.editingTaskId ? "Save Changes" : "Create Task";
+  const f = id=>document.getElementById(id);
+  f('f-title').value = prefill?.title || '';
+  f('f-desc').value = prefill?.desc || '';
+  if(prefill?.due){
+    const d = new Date(prefill.due);
+    f('f-date').value = d.toISOString().slice(0,10);
+    f('f-time').value = d.toTimeString().slice(0,5);
+  } else { f('f-date').value=''; f('f-time').value=''; }
+  f('f-priority').value = prefill?.priority || state.settings.defaultPriority;
+  f('f-category').value = prefill?.category || 'Work';
+  f('f-project').value = prefill?.project || '';
+  f('f-reminder').value = prefill?.reminder || state.settings.defaultReminder;
+  f('f-duration').value = prefill?.duration || '1 hour';
+  f('f-recurring').value = prefill?.recurring || 'Does not repeat';
+  f('f-subtasks').value = (prefill?.subtasks||[]).map(s=>s.t).join('\n');
+  document.getElementById('task-modal-overlay').classList.add('active');
+  setTimeout(()=>f('f-title').focus(), 50);
+}
+function closeTaskModal(){ document.getElementById('task-modal-overlay').classList.remove('active'); state.editingTaskId=null; }
+function saveTaskFromModal(){
+  const f = id=>document.getElementById(id).value;
+  const title = f('f-title').trim();
+  if(!title){ toast("Give the task a title"); return; }
+  let due = null;
+  if(f('f-date')){
+    const dateVal = f('f-date'); const timeVal = f('f-time') || '09:00';
+    if(dateVal){ due = new Date(dateVal+'T'+(timeVal||'09:00')).toISOString(); }
+  }
+  const subtasks = f('f-subtasks').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({t, done:false}));
+  const data = {
+    title, desc:f('f-desc'), due, priority:f('f-priority'), category:f('f-category'),
+    project:f('f-project'), reminder:f('f-reminder'), duration:f('f-duration'), recurring:f('f-recurring'), subtasks
+  };
+  if(state.editingTaskId){
+    const t = state.tasks.find(t=>t.id===state.editingTaskId);
+    Object.assign(t, data);
+    toast("Task updated");
+  } else {
+    state.tasks.push({ id:uid(), completed:false, source:'Manual', createdAt:new Date().toISOString(), ...data });
+    toast("Task created");
+  }
+  closeTaskModal(); renderAll();
+}
+
+/* ============================================================
+   TASK DETAILS DRAWER
+============================================================ */
+function openDrawer(id){
+  const t = state.tasks.find(t=>t.id===id); if(!t) return;
+  state.drawerTaskId = id;
+  const done = (t.subtasks||[]).filter(s=>s.done).length;
+  document.getElementById('drawer-body').innerHTML = `
+    <div class="detail-row"><div class="dr-label">Title</div><div class="dr-value" style="font-size:16px; font-weight:700;">${escapeHtml(t.title)}</div></div>
+    ${t.desc?`<div class="detail-row"><div class="dr-label">Description</div><div class="dr-value">${escapeHtml(t.desc)}</div></div>`:''}
+    <div class="detail-row"><div class="dr-label">Due</div><div class="dr-value">${t.due ? new Date(t.due).toLocaleString(undefined,{weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : 'No due date'}</div></div>
+    <div class="detail-row"><div class="dr-label">Reminder</div><div class="dr-value">${t.reminder||'No reminder'}</div></div>
+    <div class="detail-row"><div class="dr-label">Priority</div><div class="dr-value"><span class="pill ${priorityClass(t.priority)}">${t.priority||'None'}</span></div></div>
+    <div class="detail-row"><div class="dr-label">Category</div><div class="dr-value">${t.category||'—'}</div></div>
+    <div class="detail-row"><div class="dr-label">Project</div><div class="dr-value">${t.project?projectName(t.project):'—'}</div></div>
+    <div class="detail-row"><div class="dr-label">Estimated duration</div><div class="dr-value">${t.duration||'—'}</div></div>
+    <div class="detail-row"><div class="dr-label">Recurring</div><div class="dr-value">${t.recurring||'Does not repeat'}</div></div>
+    <div class="detail-row"><div class="dr-label">Source</div><div class="dr-value">${t.source||'Manual'}</div></div>
+    ${(t.subtasks&&t.subtasks.length)?`<div class="detail-row"><div class="dr-label">Subtasks (${done}/${t.subtasks.length})</div>
+      <div>${t.subtasks.map((s,i)=>`<div style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px;"><input type="checkbox" data-sub="${i}" ${s.done?'checked':''}> <span style="${s.done?'text-decoration:line-through; color:var(--text2);':''}">${escapeHtml(s.t)}</span></div>`).join('')}</div>
+    </div>`:''}
+    <div class="detail-row"><div class="dr-label">Created</div><div class="dr-value">${new Date(t.createdAt).toLocaleDateString()}</div></div>
+  `;
+  document.getElementById('drawer-body').querySelectorAll('[data-sub]').forEach(cb=>{
+    cb.onchange = ()=>{ t.subtasks[cb.dataset.sub].done = cb.checked; };
+  });
+  document.getElementById('drawer-actions').innerHTML = `
+    <button class="btn btn-sm btn-primary" id="da-complete">${t.completed?'Reopen':'Complete'}</button>
+    <button class="btn btn-sm" id="da-edit">Edit</button>
+    <button class="btn btn-sm" id="da-focus">Focus</button>
+    <button class="btn btn-sm" id="da-snooze">Snooze 1h</button>
+    <button class="btn btn-sm" id="da-dup">Duplicate</button>
+    <button class="btn btn-sm btn-danger" id="da-delete">Delete</button>
+  `;
+  document.getElementById('da-complete').onclick = ()=>{ toggleComplete(id); openDrawer(id); };
+  document.getElementById('da-edit').onclick = ()=>{ closeDrawer(); openTaskModal(t); };
+  document.getElementById('da-focus').onclick = ()=>{ closeDrawer(); startFocusOn(id); };
+  document.getElementById('da-snooze').onclick = ()=>{ if(t.due){ t.due = new Date(new Date(t.due).getTime()+3600000).toISOString(); toast("Snoozed 1 hour"); openDrawer(id); renderAll(); } };
+  document.getElementById('da-dup').onclick = ()=>{ const copy={...t, id:uid(), completed:false, completedAt:null, createdAt:new Date().toISOString()}; state.tasks.push(copy); toast("Task duplicated"); renderAll(); };
+  document.getElementById('da-delete').onclick = ()=> deleteTask(id);
+
+  document.getElementById('task-drawer').classList.add('active');
+  document.getElementById('drawer-overlay').classList.add('active');
+}
+function closeDrawer(){
+  document.getElementById('task-drawer').classList.remove('active');
+  document.getElementById('drawer-overlay').classList.remove('active');
+}
+
+/* ============================================================
+   PROJECT / HABIT MODALS
+============================================================ */
+function openProjectModal(){ document.getElementById('project-modal-overlay').classList.add('active'); document.getElementById('p-name').value=''; document.getElementById('p-desc').value=''; document.getElementById('p-deadline').value=''; setTimeout(()=>document.getElementById('p-name').focus(),50); }
+function closeProjectModal(){ document.getElementById('project-modal-overlay').classList.remove('active'); }
+function openHabitModal(){ document.getElementById('habit-modal-overlay').classList.add('active'); document.getElementById('h-name').value=''; setTimeout(()=>document.getElementById('h-name').focus(),50); }
+function closeHabitModal(){ document.getElementById('habit-modal-overlay').classList.remove('active'); }
+
+/* ============================================================
+   COMMAND PALETTE
+============================================================ */
+const PALETTE_COMMANDS = [
+  {label:'New Task', icon:'plus', action:()=>openTaskModal()},
+  {label:'Search', icon:'search', action:()=>{}},
+  {label:'Go to Today', icon:'sun', action:()=>switchView('today')},
+  {label:'Go to Upcoming', icon:'calendar-clock', action:()=>switchView('upcoming')},
+  {label:'Go to Calendar', icon:'calendar', action:()=>switchView('calendar')},
+  {label:'Go to Focus', icon:'timer', action:()=>switchView('focus')},
+  {label:'Go to Gmail', icon:'mail', action:()=>switchView('gmail')},
+  {label:'Go to Google Tasks', icon:'check-square', action:()=>switchView('google-tasks')},
+  {label:'Sync now', icon:'refresh-cw', action:()=>doSync()},
+  {label:'Brain Dump', icon:'brain', action:()=>promptBrainDump()},
+  {label:'Voice Task', icon:'mic', action:()=>toast("Enable microphone access to use voice input")},
+  {label:'Go to Settings', icon:'settings', action:()=>switchView('settings')},
+  {label:'Go to Analytics', icon:'bar-chart-2', action:()=>switchView('analytics')},
+  {label:'Go to Dashboard', icon:'layout-dashboard', action:()=>switchView('dashboard')},
+];
+function openPalette(){
+  document.getElementById('palette-overlay').classList.add('active');
+  const input = document.getElementById('palette-input');
+  input.value=''; renderPaletteList(''); setTimeout(()=>input.focus(),30);
+}
+function closePalette(){ document.getElementById('palette-overlay').classList.remove('active'); }
+function renderPaletteList(q){
+  const list = document.getElementById('palette-list');
+  const filtered = PALETTE_COMMANDS.filter(c=>c.label.toLowerCase().includes(q.toLowerCase()));
+  list.innerHTML = filtered.map((c,i)=>`<div class="palette-item ${i===0?'sel':''}" data-idx="${i}"><svg data-lucide="${c.icon}"></svg><span>${c.label}</span></div>`).join('') || `<div style="padding:20px; text-align:center; color:var(--text2); font-size:13px;">No matching commands</div>`;
+  icons();
+  list.querySelectorAll('.palette-item').forEach((el,i)=>{ el.onclick=()=>{ filtered[i].action(); closePalette(); }; });
+}
+function doSync(){
+  document.getElementById('sync-text').textContent = 'Syncing...';
+  setTimeout(()=>{ document.getElementById('sync-text').textContent='Synced'; toast('Everything is up to date'); }, 900);
+}
+function promptBrainDump(){
+  const text = window.prompt("Brain dump — type everything on your mind, one thought after another:");
+  if(!text) return;
+  const parts = text.split(/[.,\n]|(?:\band\b)/i).map(s=>s.trim()).filter(s=>s.length>2);
+  if(!parts.length) return;
+  parts.forEach(p=>{
+    const title = p.charAt(0).toUpperCase()+p.slice(1);
+    state.tasks.push({ id:uid(), title, desc:'', due:null, reminder:'No reminder', priority:'None', category:'Work', project:'', duration:'30 min', recurring:'Does not repeat', subtasks:[], completed:false, source:'Brain Dump', createdAt:new Date().toISOString() });
+  });
+  toast(`${parts.length} task(s) created from brain dump`);
+  renderAll();
+}
+
+/* ============================================================
+   VIEW SWITCHING
+============================================================ */
+const VIEW_TITLES = { dashboard:'Dashboard', tasks:'Tasks', today:'Today', upcoming:'Upcoming', calendar:'Calendar', projects:'Projects', habits:'Habits', focus:'Focus', gmail:'Gmail', 'google-tasks':'Google Tasks', notifications:'Notifications', analytics:'Analytics', settings:'Settings' };
+function switchView(view){
+  if(view==='new-task'){ openTaskModal(); return; }
+  state.view = view;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const target = document.getElementById('view-'+view);
+  if(target) target.classList.add('active');
+  document.getElementById('page-title').textContent = VIEW_TITLES[view] || 'TaskFlow';
+  document.querySelectorAll('.nav-item').forEach(n=> n.classList.toggle('active', n.dataset.view===view));
+  document.querySelectorAll('.mbn-item[data-view]').forEach(n=> n.classList.toggle('active', n.dataset.view===view));
+  renderAll();
+  document.getElementById('content').scrollTop = 0;
+  closeMobileSidebar();
+}
+
+/* ============================================================
+   RENDER ALL
+============================================================ */
+function renderAll(){
+  saveState();
+  renderDashboard();
+  if(state.view==='tasks') renderTasksView();
+  if(state.view==='today') renderToday();
+  if(state.view==='upcoming') renderUpcoming();
+  if(state.view==='calendar') renderCalendar();
+  if(state.view==='projects') renderProjects();
+  if(state.view==='habits') renderHabits();
+  if(state.view==='focus'){ populateFocusSelect(); updateFocusLabel(); renderTimerRing(); }
+  if(state.view==='notifications') renderNotifications();
+  if(state.view==='analytics') renderAnalytics();
+  updateNotifDot();
+  icons();
+}
+
+/* ============================================================
+   WIRE UP EVENTS
+============================================================ */
+function init(){
+  const hadSavedData = loadState();
+  if(!hadSavedData) seed();
+
+  document.getElementById('google-login-btn').onclick = ()=>{
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').classList.add('active');
+    switchView('dashboard');
+    toast("Signed in");
+  };
+
+  document.querySelectorAll('.nav-item[data-view]').forEach(el=> el.onclick = ()=> switchView(el.dataset.view));
+  document.querySelectorAll('.mbn-item[data-view]').forEach(el=> el.onclick = ()=> switchView(el.dataset.view));
+  document.querySelectorAll('[data-view-link]').forEach(el=> el.onclick = ()=> switchView(el.dataset.viewLink));
+
+  // sidebar collapse (desktop)
+  document.getElementById('sidebar-toggle-btn').onclick = ()=> document.getElementById('sidebar').classList.toggle('collapsed');
+  // mobile sidebar
+  document.getElementById('mobile-menu-btn').onclick = ()=>{
+    document.getElementById('sidebar').classList.add('mobile-open');
+    document.getElementById('sidebar-scrim').classList.add('active');
+  };
+  document.getElementById('sidebar-scrim').onclick = closeMobileSidebar;
+
+  // quick add
+  document.getElementById('quick-add-btn').onclick = submitQuickAdd;
+  document.getElementById('quick-add-input').addEventListener('keydown', e=>{ if(e.key==='Enter') submitQuickAdd(); });
+
+  // new task buttons
+  document.getElementById('new-task-btn-tasks').onclick = ()=> openTaskModal();
+  document.getElementById('task-modal-close').onclick = closeTaskModal;
+  document.getElementById('task-modal-cancel').onclick = closeTaskModal;
+  document.getElementById('task-modal-save').onclick = saveTaskFromModal;
+  document.getElementById('task-modal-overlay').addEventListener('click', e=>{ if(e.target.id==='task-modal-overlay') closeTaskModal(); });
+
+  // drawer
+  document.getElementById('drawer-close').onclick = closeDrawer;
+  document.getElementById('drawer-overlay').onclick = closeDrawer;
+
+  // projects
+  document.getElementById('new-project-btn').onclick = openProjectModal;
+  document.getElementById('project-modal-close').onclick = closeProjectModal;
+  document.getElementById('project-modal-cancel').onclick = closeProjectModal;
+  document.getElementById('project-modal-save').onclick = ()=>{
+    const name = document.getElementById('p-name').value.trim();
+    if(!name){ toast("Give the project a name"); return; }
+    state.projects.push({ id:uid(), name, desc:document.getElementById('p-desc').value, deadline:document.getElementById('p-deadline').value });
+    closeProjectModal(); toast("Project created"); renderAll();
+  };
+
+  // habits
+  document.getElementById('new-habit-btn').onclick = openHabitModal;
+  document.getElementById('habit-modal-close').onclick = closeHabitModal;
+  document.getElementById('habit-modal-cancel').onclick = closeHabitModal;
+  document.getElementById('habit-modal-save').onclick = ()=>{
+    const name = document.getElementById('h-name').value.trim();
+    if(!name){ toast("Give the habit a name"); return; }
+    state.habits.push({ id:uid(), name, schedule:document.getElementById('h-schedule').value, streak:0, best:0, history:[0,0,0,0,0,0,0] });
+    closeHabitModal(); toast("Habit created"); renderAll();
+  };
+
+  // calendar nav
+  document.getElementById('cal-prev').onclick = ()=>{ state.calMonth--; if(state.calMonth<0){state.calMonth=11; state.calYear--;} renderCalendar(); };
+  document.getElementById('cal-next').onclick = ()=>{ state.calMonth++; if(state.calMonth>11){state.calMonth=0; state.calYear++;} renderCalendar(); };
+  document.getElementById('cal-today-btn').onclick = ()=>{ const n=new Date(); state.calMonth=n.getMonth(); state.calYear=n.getFullYear(); renderCalendar(); };
+
+  // focus timer
+  document.getElementById('focus-task-select').onchange = (e)=>{ state.timer.taskId = e.target.value || null; updateFocusLabel(); };
+  document.getElementById('focus-duration-select').onchange = (e)=>{
+    let mins = e.target.value;
+    if(mins==='custom'){ mins = window.prompt("Custom duration in minutes:", "45") || 25; }
+    state.timer.total = parseInt(mins,10)*60; state.timer.seconds = state.timer.total; state.timer.mode='focus'; renderTimerRing();
+  };
+  document.getElementById('timer-start-btn').onclick = ()=>{
+    if(state.timer.seconds<=0) state.timer.seconds = state.timer.total;
+    state.timer.running = true;
+    document.getElementById('timer-start-btn').style.display='none';
+    document.getElementById('timer-pause-btn').style.display='inline-flex';
+    state.timer.interval = setInterval(timerTick, 1000);
+  };
+  document.getElementById('timer-pause-btn').onclick = ()=>{
+    clearInterval(state.timer.interval); state.timer.running=false;
+    document.getElementById('timer-start-btn').style.display='inline-flex';
+    document.getElementById('timer-pause-btn').style.display='none';
+  };
+  document.getElementById('timer-finish-btn').onclick = ()=>{
+    clearInterval(state.timer.interval); state.timer.running=false;
+    if(state.timer.taskId){ toggleComplete(state.timer.taskId); }
+    state.timer.seconds = state.timer.total;
+    document.getElementById('timer-start-btn').style.display='inline-flex';
+    document.getElementById('timer-pause-btn').style.display='none';
+    renderTimerRing();
+  };
+  document.getElementById('timer-exit-btn').onclick = ()=>{
+    clearInterval(state.timer.interval); state.timer.running=false; switchView('dashboard');
+  };
+
+  // search / palette
+  document.getElementById('topbar-search-open').onclick = openPalette;
+  document.getElementById('notif-bell-btn').onclick = ()=> switchView('notifications');
+  document.getElementById('palette-overlay').addEventListener('click', e=>{ if(e.target.id==='palette-overlay') closePalette(); });
+  document.getElementById('palette-input').addEventListener('input', e=> renderPaletteList(e.target.value));
+  document.addEventListener('keydown', e=>{
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openPalette(); }
+    if(e.key==='Escape'){ closePalette(); closeTaskModal(); closeDrawer(); }
+  });
+
+  // settings switches
+  ['browser-notif','task-reminders','overdue-notif','sound','ai-email','ai-planner','ai-review'].forEach(key=>{
+    const el = document.getElementById('setting-'+key);
+    if(!el) return;
+    el.classList.toggle('on', getSettingByKey(key));
+    el.onclick = ()=>{
+      const v = !getSettingByKey(key);
+      setSettingByKey(key, v);
+      el.classList.toggle('on', v);
+      if(key==='browser-notif' && v && 'Notification' in window){ Notification.requestPermission(); }
+    };
+  });
+  document.getElementById('setting-default-reminder').onchange = e=> state.settings.defaultReminder = e.target.value;
+  document.getElementById('setting-default-priority').onchange = e=> state.settings.defaultPriority = e.target.value;
+  document.getElementById('setting-density').onchange = e=> toast(`Density set to ${e.target.value}`);
+  document.getElementById('logout-btn').onclick = ()=>{
+    document.getElementById('app').classList.remove('active');
+    document.getElementById('login-screen').style.display='flex';
+  };
+  document.getElementById('export-json-btn').onclick = ()=>{
+    const blob = new Blob([JSON.stringify({tasks:state.tasks, projects:state.projects, habits:state.habits}, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='taskflow-export.json'; a.click();
+    toast("Exported taskflow-export.json");
+  };
+  document.getElementById('delete-all-btn').onclick = ()=>{
+    if(confirm("Delete all TaskFlow data? This can't be undone.")){
+      state.tasks=[]; state.projects=[]; state.habits=[]; renderAll(); toast("All data deleted");
+    }
+  };
+
+  // random simulated reminder alarm demo (in-memory only; not a guaranteed background alarm)
+  document.getElementById('reminder-dismiss-btn').onclick = ()=> document.getElementById('reminder-modal').classList.remove('active');
+  document.getElementById('reminder-complete-btn').onclick = ()=>{
+    if(state.pendingReminderTask) toggleComplete(state.pendingReminderTask);
+    document.getElementById('reminder-modal').classList.remove('active');
+  };
+  document.getElementById('reminder-snooze5-btn').onclick = ()=> snoozeReminder(5);
+  document.getElementById('reminder-snooze15-btn').onclick = ()=> snoozeReminder(15);
+
+  document.getElementById('settings-name').textContent = state.user.name;
+  document.getElementById('settings-email').textContent = state.user.email;
+  document.getElementById('user-avatar').textContent = state.user.name[0];
+  document.getElementById('settings-avatar').textContent = state.user.name[0];
+
+  renderTimerRing();
+  switchView('dashboard');
+  icons();
+}
+function getSettingByKey(key){
+  const map = {'browser-notif':'browserNotif','task-reminders':'taskReminders','overdue-notif':'overdueNotif','sound':'sound','ai-email':'aiEmail','ai-planner':'aiPlanner','ai-review':'aiReview'};
+  return state.settings[map[key]];
+}
+function setSettingByKey(key, v){
+  const map = {'browser-notif':'browserNotif','task-reminders':'taskReminders','overdue-notif':'overdueNotif','sound':'sound','ai-email':'aiEmail','ai-planner':'aiPlanner','ai-review':'aiReview'};
+  state.settings[map[key]] = v;
+}
+function snoozeReminder(mins){
+  const id = state.pendingReminderTask;
+  const t = state.tasks.find(t=>t.id===id);
+  if(t && t.due) t.due = new Date(new Date(t.due).getTime()+mins*60000).toISOString();
+  document.getElementById('reminder-modal').classList.remove('active');
+  toast(`Snoozed ${mins} minutes`); renderAll();
+}
+function closeMobileSidebar(){
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('sidebar-scrim').classList.remove('active');
+}
+function submitQuickAdd(){
+  const input = document.getElementById('quick-add-input');
+  const raw = input.value.trim();
+  if(!raw) return;
+  const parsed = parseQuickAdd(raw);
+  state.tasks.push({
+    id:uid(), title:parsed.title, desc:'', due:parsed.due, reminder:state.settings.defaultReminder,
+    priority:parsed.priority, category:'Work', project:'', duration:'30 min', recurring:'Does not repeat',
+    subtasks:[], completed:false, source:'AI', createdAt:new Date().toISOString()
+  });
+  input.value='';
+  toast(parsed.due ? `Task added for ${new Date(parsed.due).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}` : "Task added");
+  renderAll();
+}
+
+/* icon injection for nav items with data-icon */
+function injectNavIcons(){
+  document.querySelectorAll('.nav-item[data-icon]').forEach(el=>{
+    const svg = document.createElement('svg');
+    svg.setAttribute('data-lucide', el.dataset.icon);
+    el.prepend(svg);
+  });
+}
+injectNavIcons();
+document.addEventListener('DOMContentLoaded', init);
+if(document.readyState !== 'loading') init();
+
+/* ============================================================
+   PWA: install prompt + service worker
+============================================================ */
+let deferredInstallPrompt = null;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+function showInstallUI(){
+  if(isStandalone) return;
+  const banner = document.getElementById('install-banner');
+  if(banner) banner.classList.add('show');
+  const statusText = document.getElementById('install-status-text');
+  if(statusText) statusText.textContent = 'Add TaskFlow to your home screen';
+}
+function hideInstallUI(){
+  const banner = document.getElementById('install-banner');
+  if(banner) banner.classList.remove('show');
+}
+
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  showInstallUI();
+});
+
+function triggerInstall(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(choice=>{
+      if(choice.outcome === 'accepted'){ toast('Installing TaskFlow…'); hideInstallUI(); }
+      deferredInstallPrompt = null;
+    });
+  } else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){
+    toast('On iOS: tap the Share icon, then “Add to Home Screen”');
+  } else {
+    toast('Your browser doesn\'t support one-tap install — use its menu > “Install app” or “Add to Home Screen”');
+  }
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  const b1 = document.getElementById('install-btn');
+  const b2 = document.getElementById('settings-install-btn');
+  const dismiss = document.getElementById('install-dismiss');
+  if(b1) b1.onclick = triggerInstall;
+  if(b2) b2.onclick = triggerInstall;
+  if(dismiss) dismiss.onclick = hideInstallUI;
+  if(isStandalone){
+    const statusText = document.getElementById('install-status-text');
+    if(statusText) statusText.textContent = 'Installed ✓';
+    const b2el = document.getElementById('settings-install-btn');
+    if(b2el){ b2el.textContent = 'Installed'; b2el.disabled = true; b2el.style.opacity = '.5'; }
+  }
+});
+window.addEventListener('appinstalled', ()=>{ hideInstallUI(); toast('TaskFlow installed'); });
+
+function updateOnlineStatus(){
+  const el = document.getElementById('sync-text');
+  const dot = document.querySelector('.sync-pill .dot');
+  if(!el) return;
+  if(navigator.onLine){ el.textContent = 'Synced'; if(dot) dot.style.background = 'var(--ok)'; }
+  else { el.textContent = 'Offline'; if(dot) dot.style.background = 'var(--warn)'; }
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+document.addEventListener('DOMContentLoaded', updateOnlineStatus);
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* served over file:// or unsupported — app still works online */ });
+  });
+}
+
+})();
+</script>
+</body>
+</html>
